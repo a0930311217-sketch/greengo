@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Green Go 365 綠色通勤打卡</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; text-align: center; background-color: #f4f9f4; color: #333; }
+        .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); max-width: 400px; margin: 0 auto; }
+        
+        /* 分頁按鈕樣式 */
+        .tab-container { display: flex; margin-bottom: 20px; border-bottom: 2px solid #ddd; }
+        .tab { flex: 1; padding: 10px; cursor: pointer; font-weight: bold; color: #666; border: none; background: none; font-size: 16px; }
+        .tab.active { color: #28a745; border-bottom: 3px solid #28a745; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .btn { background-color: #28a745; color: white; padding: 14px 24px; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; width: 100%; font-weight: bold; }
+        .btn:hover { background-color: #218838; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; }
+        select, input, textarea { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+        textarea { resize: vertical; height: 60px; font-family: inherit; }
+        
+        /* 照片預覽框樣式 */
+        .preview-container { text-align: center; margin-top: 10px; display: none; }
+        .preview-img { max-width: 100%; max-height: 200px; border-radius: 8px; border: 2px dashed #28a745; padding: 4px; }
+
+        /* 個人本月進度條樣式 */
+        .progress-box { background-color: #e9ecef; border-radius: 8px; padding: 15px; margin-bottom: 20px; text-align: left; }
+        .progress-bar-bg { background-color: #dee2e6; border-radius: 10px; height: 16px; overflow: hidden; margin-top: 8px; }
+        .progress-bar-fill { background-color: #28a745; width: 0%; height: 100%; transition: width 0.5s ease; }
+
+        /* 排行榜表格樣式 */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>🌱 Green Go 365</h2>
+        <p>每日打卡賺積分，一起減碳愛地球！</p>
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+
+        <div class="tab-container">
+            <button class="tab active" onclick="switchTab(this, 'checkin-section')">每日打卡</button>
+            <button class="tab" onclick="switchTab(this, 'leaderboard-section')">積分排行榜</button>
+        </div>
+
+        <div id="checkin-section" class="tab-content active">
+            
+            <div id="personalProgressBox" class="progress-box" style="display: none;">
+                <div style="display: flex; justify-content: space-between; font-weight: bold;">
+                    <span>🌳 我的本月減碳進度</span>
+                    <span id="progressText">0 / 100 積分</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="progressBarFill" class="progress-bar-fill"></div>
+                </div>
+                <div style="font-size: 13px; color: #1e7e34; margin-top: 8px; font-weight: bold;" id="carbonSavedText">
+                    本月累計減碳量：0.00 公斤
+                </div>
+            </div>
+
+            <form id="checkInForm">
+                <div class="form-group">
+                    <label for="email">員工電子信箱：</label>
+                    <input type="email" id="email" required placeholder="example@company.com">
+                </div>
+
+                <div class="form-group">
+                    <label for="name">員工姓名：</label>
+                    <input type="text" id="name" required placeholder="請輸入您的真實姓名">
+                </div>
+
+                <div class="form-group">
+                    <label for="transport">今日綠色交通工具：</label>
+                    <select id="transport" required>
+                        <option value="捷運">捷運</option>
+                        <option value="公車">公車</option>
+                        <option value="火車">火車</option>
+                        <option value="步行">步行</option>
+                        <option value="自行車">自行車</option>
+                        <option value="汽機車共乘">汽機車共乘</option>
+                        <option value="電動運具">電動運具</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="mood">當日心情小語 (選填，填寫可額外獲得 2 積分)：</label>
+                    <textarea id="mood" placeholder="分享一下今天的心情或通勤趣事吧..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="photo">拍攝/上傳通勤照片 (選填，上傳可獲得額外 7 積分)：</label>
+                    <input type="file" id="photo" accept="image/*" capture="environment" onchange="previewPhoto(event)">
+                    
+                    <div class="preview-container" id="previewContainer">
+                        <p style="font-size: 12px; color: #666; margin: 5px 0;">📷 照片預覽：</p>
+                        <img id="previewImg" class="preview-img" src="" alt="預覽圖">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn">確認打卡並送出</button>
+            </form>
+        </div>
+
+        <div id="leaderboard-section" class="tab-content">
+            <h3>🏆 本月累計積分排行榜</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>排名</th>
+                        <th>姓名</th>
+                        <th>電子信箱</th>
+                        <th>總積分</th>
+                    </tr>
+                </thead>
+                <tbody id="leaderboard-body">
+                    <tr>
+                        <td colspan="4" style="text-align:center;">排行榜載入中...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // ⚠️ 請記得將下方的網址換成您在 Google Apps Script 取得的「網頁應用程式 URL」！
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyWKVHU3kizvPDeIw9SCjKMZ5sd26u8OGxVCpaqj1AU8OFs3jBGgCqz24roRhF-SIx6/exec';
+
+        // 頁面載入時自動填入上次信箱與姓名
+        window.addEventListener('load', () => {
+            const savedEmail = localStorage.getItem('greengo_email');
+            const savedName = localStorage.getItem('greengo_name');
+            if (savedEmail) {
+                document.getElementById('email').value = savedEmail;
+                updatePersonalProgress(savedEmail);
+            }
+            if (savedName) {
+                document.getElementById('name').value = savedName;
+            }
+        });
+
+        // 監聽信箱輸入框自動查詢進度
+        document.getElementById('email').addEventListener('blur', (e) => {
+            const email = e.target.value.trim();
+            if (email) {
+                updatePersonalProgress(email);
+            }
+        });
+
+        // 照片預覽
+        function previewPhoto(event) {
+            const file = event.target.files[0];
+            const container = document.getElementById('previewContainer');
+            const img = document.getElementById('previewImg');
+            
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    img.src = e.target.result;
+                    container.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        // 分頁切換
+        function switchTab(btnElement, tabId) {
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            btnElement.classList.add('active');
+
+            if (tabId === 'leaderboard-section') {
+                loadLeaderboard();
+            }
+        }
+
+        // 載入並更新個人進度條
+        async function updatePersonalProgress(email) {
+            try {
+                const timestamp = new Date().getTime();
+                const response = await fetch(`${WEB_APP_URL}?action=getUserProgress&email=${encodeURIComponent(email)}&_t=${timestamp}`);
+                const data = await response.json();
+                
+                const box = document.getElementById('personalProgressBox');
+                const text = document.getElementById('progressText');
+                const fill = document.getElementById('progressBarFill');
+                const carbonText = document.getElementById('carbonSavedText');
+                
+                box.style.display = 'block';
+                
+                const points = parseInt(data.points) || 0;
+                const carbonSaved = parseFloat(data.carbonSaved) || 0.00;
+                
+                text.innerText = `${points} / 100 積分`;
+                fill.style.width = `${Math.min(points, 100)}%`;
+                carbonText.innerText = `本月累計減碳量：${carbonSaved.toFixed(2)} 公斤`;
+            } catch (error) {
+                console.error('查詢進度失敗:', error);
+            }
+        }
+
+        // 載入排行榜
+        async function loadLeaderboard() {
+            const tbody = document.getElementById('leaderboard-body');
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">載入中...</td></tr>';
+            try {
+                const timestamp = new Date().getTime();
+                const response = await fetch(`${WEB_APP_URL}?action=getLeaderboard&_t=${timestamp}`);
+                const data = await response.json();
+                
+                tbody.innerHTML = '';
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">目前尚無本月打卡資料</td></tr>';
+                    return;
+                }
+
+                data.forEach((user, index) => {
+                    const row = `<tr>
+                        <td>${index + 1}</td>
+                        <td>${user.name}</td>
+                        <td>${user.email}</td>
+                        <td><strong>${user.points} 分</strong></td>
+                    </tr>`;
+                    tbody.innerHTML += row;
+                });
+            } catch (error) {
+                console.error(error);
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:red;">載入失敗，請重試！</td></tr>';
+            }
+        }
+
+        // 表單送出
+        document.getElementById('checkInForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value.trim();
+            const name = document.getElementById('name').value.trim();
+            const transport = document.getElementById('transport').value;
+            const mood = document.getElementById('mood').value.trim();
+            const hasPhoto = document.getElementById('photo').files.length > 0 ? "yes" : "no";
+
+            try {
+                const timestamp = new Date().getTime();
+                // 🆕 網址中加入了 &name 參數
+                const response = await fetch(`${WEB_APP_URL}?action=checkin&email=${encodeURIComponent(email)}&name=${encodeURIComponent(name)}&transport=${encodeURIComponent(transport)}&mood=${encodeURIComponent(mood)}&hasPhoto=${hasPhoto}&_t=${timestamp}`, {
+                    method: 'GET'
+                });
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    localStorage.setItem('greengo_email', email);
+                    localStorage.setItem('greengo_name', name);
+                    
+                    alert(`🎉 打卡成功！\n\n本次獲得積分：${result.pointsEarned} 分！\n(打卡 1 分 + 心情 ${result.moodPoints} 分 + 照片 ${result.photoPoints} 分)\n今日減碳量：${result.carbonSaved} 公斤！🌳`);
+                    
+                    document.getElementById('previewContainer').style.display = 'none';
+                    document.getElementById('checkInForm').reset();
+                    document.getElementById('email').value = email; 
+                    document.getElementById('name').value = name; 
+                    
+                    updatePersonalProgress(email);
+                } else {
+                    alert('⚠️ 打卡未成功：' + result.message);
+                }
+            } catch (error) {
+                console.error('連線錯誤:', error);
+                alert('伺服器連線異常，請確認您的雲端網址設定正確，或稍後再試！');
+            }
+        });
+    </script>
+</body>
+</html>
